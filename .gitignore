@@ -1,0 +1,35 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Outputs
+outputs/
+*.png
+
+# uv
+uv.lock
+
+# Testing
+.coverage
+.pytest_cache/
+htmlcov/
+
+# Misc
+.DS_Store
+*.log

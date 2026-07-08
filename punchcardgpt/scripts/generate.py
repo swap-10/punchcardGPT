@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Generate punch card representations from sample source files.
+
+MVP script: encodes all .py files in samples/ directory to outputs/.
+"""
+
+from pathlib import Path
+
+from punchcardgpt.encoder import encode_source_file
+from punchcardgpt.renderer import RenderConfig, render_card, render_deck
+
+
+def svg_to_png(svg_path: Path, png_path: Path, dpi: int = 300) -> None:
+    """Convert SVG file to PNG using cairosvg."""
+    import cairosvg
+
+    cairosvg.svg2png(url=str(svg_path), write_to=str(png_path), dpi=dpi)
+
+
+def main() -> None:
+    # Find project root (go up from punchcardgpt/scripts/ to punchcardgpt/ to project root)
+    project_root = Path(__file__).parent.parent.parent
+    samples_dir = project_root / "punchcardgpt" / "samples"
+    outputs_dir = project_root / "outputs"
+
+    sample_files = list(samples_dir.glob("*.py"))
+    if not sample_files:
+        print(f"No .py files found in {samples_dir}")
+        return
+
+    config = RenderConfig(
+        scale=1.5, show_grid=True, show_labels=True, show_card_number=True, show_line_range=True
+    )
+
+    for sample_path in sample_files:
+        print(f"Encoding {sample_path.name}...")
+        deck = encode_source_file(sample_path)
+
+        output_dir = outputs_dir / sample_path.stem
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        # Render individual cards
+        for i, card in enumerate(deck.cards):
+            svg_path = output_dir / f"card_{i:03d}.svg"
+            with open(svg_path, "w") as f:
+                f.write(render_card(card, config))
+
+        # Render deck layout
+        render_deck(deck, output_dir, config)
+
+        # Convert to PNG
+        for svg_path in output_dir.glob("*.svg"):
+            png_path = svg_path.with_suffix(".png")
+            try:
+                svg_to_png(svg_path, png_path, dpi=300)
+                print(f"  Generated {svg_path.name} + {png_path.name}")
+            except Exception as e:
+                print(f"  Failed to convert {svg_path.name} to PNG: {e}")
+
+        # Print deck summary
+        print(
+            f"  Deck: {deck.card_count} cards, {deck.total_chars} chars, {deck.total_punches} punches"
+        )
+        print(f"  Output: {output_dir}")
+
+
+if __name__ == "__main__":
+    main()
