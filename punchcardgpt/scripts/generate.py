@@ -7,7 +7,7 @@ MVP script: encodes all .py files in samples/ directory to outputs/.
 from pathlib import Path
 
 from punchcardgpt.encoder import encode_source_file
-from punchcardgpt.renderer import RenderConfig, render_card, render_deck
+from punchcardgpt.renderer import RenderConfig, render_binary_grid, render_card, render_deck
 
 
 def svg_to_png(svg_path: Path, png_path: Path, dpi: int = 300) -> None:
@@ -39,29 +39,42 @@ def main() -> None:
         output_dir = outputs_dir / sample_path.stem
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Render individual cards
+        # Render individual cards as SVG
+        svg_dir = output_dir / "svg"
+        svg_dir.mkdir(parents=True, exist_ok=True)
+
         for i, card in enumerate(deck.cards):
-            svg_path = output_dir / f"card_{i:03d}.svg"
+            svg_path = svg_dir / f"card_{i:03d}.svg"
             with open(svg_path, "w") as f:
                 f.write(render_card(card, config))
+
+        # Render binary grid PNGs (authoritative format for round-trip)
+        binary_dir = output_dir / "binary"
+        binary_dir.mkdir(parents=True, exist_ok=True)
+
+        for i, card in enumerate(deck.cards):
+            png_path = binary_dir / f"card_{i:03d}.png"
+            render_binary_grid(card, png_path)
 
         # Render deck layout
         render_deck(deck, output_dir, config)
 
-        # Convert to PNG
-        for svg_path in output_dir.glob("*.svg"):
+        # Convert SVG to PNG for visual reference
+        for svg_path in svg_dir.glob("*.svg"):
             png_path = svg_path.with_suffix(".png")
             try:
                 svg_to_png(svg_path, png_path, dpi=300)
-                print(f"  Generated {svg_path.name} + {png_path.name}")
+                print(f"  Generated {svg_path.relative_to(output_dir)} + {png_path.relative_to(output_dir)}")
             except Exception as e:
                 print(f"  Failed to convert {svg_path.name} to PNG: {e}")
+
+        print(f"  Binary grid: {len(deck.cards)} card PNGs in {binary_dir.relative_to(outputs_dir)}")
 
         # Print deck summary
         print(
             f"  Deck: {deck.card_count} cards, {deck.total_chars} chars, {deck.total_punches} punches"
         )
-        print(f"  Output: {output_dir}")
+        print(f"  Output: {output_dir.relative_to(outputs_dir)}")
 
 
 if __name__ == "__main__":

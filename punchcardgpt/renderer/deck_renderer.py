@@ -5,7 +5,11 @@ from pathlib import Path
 from typing import Final
 
 from ..encoder.card_deck import CardDeck
-from .card_renderer import CardRenderer, RenderConfig
+from .card_renderer import (
+    BinaryGridRenderer,
+    CardRenderer,
+    RenderConfig,
+)
 
 # Page sizes in mm
 A4_WIDTH_MM: Final[float] = 210.0
@@ -28,7 +32,7 @@ class LayoutConfig:
 
 @dataclass(frozen=True, slots=True)
 class DeckRenderer:
-    """Renders a full deck of cards to SVG (individual + layout)."""
+    """Renders a full deck of cards to SVG and binary grid PNG."""
 
     card_config: RenderConfig = RenderConfig()
     layout_config: LayoutConfig = LayoutConfig()
@@ -46,6 +50,25 @@ class DeckRenderer:
             svg_paths.append(svg_path)
 
         return svg_paths
+
+    def render_deck_binary_grids(self, deck: CardDeck, output_dir: Path) -> list[Path]:
+        """Render each card in the deck as binary grid PNG files (for round-trip)."""
+        output_dir.mkdir(parents=True, exist_ok=True)
+        png_paths = []
+
+        for i, card in enumerate(deck.cards):
+            png_path = output_dir / f"card_{i:03d}.png"
+            BinaryGridRenderer.render_to_file(card, png_path)
+            png_paths.append(png_path)
+
+        return png_paths
+
+    def render_deck_all(self, deck: CardDeck, output_dir: Path) -> dict[str, list[Path]]:
+        """Render both SVG and binary grid PNG for all cards."""
+        return {
+            "svg": self.render_deck_svgs(deck, output_dir / "svg"),
+            "binary": self.render_deck_binary_grids(deck, output_dir / "binary"),
+        }
 
     def render_deck_layout(self, deck: CardDeck, output_path: Path) -> None:
         """Render a multi-page layout SVG with all cards arranged for printing."""
@@ -133,7 +156,6 @@ class DeckRenderer:
                 card_svg = card_renderer.render(card)
 
                 # Extract inner SVG content and translate
-                # Simple approach: wrap in a group with transform
                 inner = card_svg[card_svg.find(">") + 1 : card_svg.rfind("</svg>")]
                 svg_parts.append(f'<g transform="translate({x},{y}) scale({scale})">{inner}</g>')
 
@@ -153,9 +175,9 @@ class DeckRenderer:
 
 
 def render_deck(deck: CardDeck, output_dir: Path, config: RenderConfig | None = None) -> None:
-    """Convenience function to render a full deck."""
+    """Convenience function to render a full deck (SVG + binary grid PNG)."""
     renderer = DeckRenderer(card_config=config or RenderConfig())
-    renderer.render_deck_svgs(deck, output_dir)
+    renderer.render_deck_all(deck, output_dir)
     renderer.render_deck_layout(deck, output_dir / "deck_layout.svg")
 
 

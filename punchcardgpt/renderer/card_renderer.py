@@ -1,7 +1,10 @@
-"""SVG renderer for individual IBM punch cards."""
+"""SVG and binary grid renderers for individual IBM punch cards."""
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Final
+
+from PIL import Image
 
 from ..encoder.card_deck import PunchCard
 
@@ -22,6 +25,11 @@ LABEL_FONT_SIZE_MM: Final[float] = 1.8
 
 # Row names from top to bottom
 ROW_NAMES: Final[tuple[str, ...]] = ("12", "11", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+
+# Binary grid image constants
+BINARY_CELL_SIZE: Final[int] = 10  # pixels per cell (10x10 grid per hole position)
+BINARY_CARD_WIDTH: Final[int] = 80 * BINARY_CELL_SIZE
+BINARY_CARD_HEIGHT: Final[int] = 12 * BINARY_CELL_SIZE
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +171,49 @@ class CardRenderer:
             f.write(svg)
 
 
+class BinaryGridRenderer:
+    """Renders a punch card as a pure binary pixel grid PNG.
+
+    Each card is rendered as 800x120 pixels (80 cols x 12 rows, each cell 10x10 pixels).
+    White (255) = no hole, Black (0) = hole punched.
+    """
+
+    CELL_SIZE: Final[int] = BINARY_CELL_SIZE
+    IMG_WIDTH: Final[int] = BINARY_CARD_WIDTH
+    IMG_HEIGHT: Final[int] = BINARY_CARD_HEIGHT
+
+    @staticmethod
+    def render(card: PunchCard) -> Image:
+        """Render a punch card as a binary grid PIL Image."""
+
+        img = Image.new("L", (BinaryGridRenderer.IMG_WIDTH, BinaryGridRenderer.IMG_HEIGHT), 255)
+        pixels = img.load()
+
+        for col_idx, col in enumerate(card.columns):
+            for row_idx, punched in enumerate(col):
+                if punched:
+                    # Fill the 10x10 cell with black
+                    x0 = col_idx * BinaryGridRenderer.CELL_SIZE
+                    y0 = row_idx * BinaryGridRenderer.CELL_SIZE
+                    for dy in range(BinaryGridRenderer.CELL_SIZE):
+                        for dx in range(BinaryGridRenderer.CELL_SIZE):
+                            pixels[x0 + dx, y0 + dy] = 0
+
+        return img
+
+    @staticmethod
+    def render_to_file(card: PunchCard, path: Path) -> None:
+        """Render card and save as binary grid PNG."""
+        img = BinaryGridRenderer.render(card)
+        img.save(path)
+
+
 def render_card(card: PunchCard, config: RenderConfig | None = None) -> str:
-    """Convenience function to render a single card."""
+    """Convenience function to render a single card as SVG."""
     renderer = CardRenderer(config or RenderConfig())
     return renderer.render(card)
+
+
+def render_binary_grid(card: PunchCard, path: Path) -> None:
+    """Convenience function to render a single card as binary grid PNG."""
+    BinaryGridRenderer.render_to_file(card, path)

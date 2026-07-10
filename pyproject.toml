@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "cairosvg>=2.7",
+    "pillow>=10.0",
 ]
 license = {file = "LICENSE"}
 authors = [
