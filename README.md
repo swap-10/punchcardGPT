@@ -3,8 +3,6 @@
 This is more of an art project than a software project.
 Moved by a certain nostalgia for the first decades of computing where programs and instructions were stored on punch cards, I venture to see what would GPT look like stored on punch cards. About 116 punch cards.
 
-
-
 ## What
 
 The punch card was the program storage medium of decades ago. Columns of holes on stiff paper encoded instructions for the earliest computers. This project purely for the purpose of fun, tries to bring this full circle. 
@@ -14,7 +12,7 @@ A minimal implementation of the modern neural network architecture, expressed th
 ## Inspirations
 
 - **Andrej Karpathy's [microGPT](https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95)** - the cleanest minimal GPT implementation.
-- **kuberwastaken's [picoGPT](https://github.com/Kuberwastaken/picogpt) - a minified version of microgpt trading off readability for...fun.
+- **kuberwastaken**'s [picoGPT](https://github.com/Kuberwastaken/picogpt) - a minified version of microgpt trading off readability for...fun!
 
 
 ## How It Works
@@ -106,7 +104,7 @@ This generates (for `microgpt.py`):
 - `outputs/microgpt/binary/card_*.png` — binary grid PNGs (lossless, for decoding)
 - `outputs/microgpt/deck/` — full deck layout (SVG + PNG)
 
-### Read & Execute Punch Cards (Round-Trip)
+### Read & Execute Punch Cards
 
 Reconstruct source from binary grid PNGs and optionally execute it:
 
@@ -144,3 +142,4 @@ ruff check .
 ## License
 
 Licensed under the Apache License, Version 2.0. See [`LICENSE`](./LICENSE) for the full text.
+Referenced works microgpt and picogpt are covered by their respective licenses.
