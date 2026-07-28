@@ -12,9 +12,10 @@ from ..encoder.card_deck import PunchCard
 CARD_WIDTH_MM: Final[float] = 187.325  # 7.375 inches
 CARD_HEIGHT_MM: Final[float] = 82.55  # 3.25 inches
 HOLE_DIAMETER_MM: Final[float] = 3.0
-COLUMN_PITCH_MM: Final[float] = CARD_WIDTH_MM / 80
-ROW_PITCH_MM: Final[float] = CARD_HEIGHT_MM / 12
 MARGIN_MM: Final[float] = 5.0
+# IBM 5081 standard: 80 columns at 0.087" pitch = 2.2098 mm
+COLUMN_PITCH_MM: Final[float] = 0.087 * 25.4
+ROW_PITCH_MM: Final[float] = CARD_HEIGHT_MM / 12
 
 # Visual constants
 HOLE_RADIUS_MM: Final[float] = HOLE_DIAMETER_MM / 2
@@ -57,31 +58,27 @@ class CardRenderer:
         """Convert mm to SVG user units (pixels at 96 DPI)."""
         return mm * self.config.scale * (96 / 25.4)
 
-    def render(self, card: PunchCard) -> str:
-        """Render a punch card as SVG string."""
-        width_px = self._mm_to_px(CARD_WIDTH_MM)
-        height_px = self._mm_to_px(CARD_HEIGHT_MM)
+    def _render_primitives(self, card: PunchCard) -> list[str]:
+        """Render card drawing primitives (without outer SVG wrapper)."""
         margin_px = self._mm_to_px(MARGIN_MM)
-
-        # Effective drawing area
-        draw_width = width_px - 2 * margin_px
-        draw_height = height_px - 2 * margin_px
+        draw_width = self._mm_to_px(CARD_WIDTH_MM) - 2 * margin_px
+        draw_height = self._mm_to_px(CARD_HEIGHT_MM) - 2 * margin_px
 
         col_pitch_px = self._mm_to_px(COLUMN_PITCH_MM)
         row_pitch_px = self._mm_to_px(ROW_PITCH_MM)
         hole_radius_px = self._mm_to_px(HOLE_RADIUS_MM)
         stroke_px = self._mm_to_px(STROKE_WIDTH_MM)
 
-        svg_parts = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" '
-            f'width="{width_px:.1f}" height="{height_px:.1f}" '
-            f'viewBox="0 0 {width_px:.1f} {height_px:.1f}">',
-            f'<rect x="0" y="0" width="{width_px:.1f}" height="{height_px:.1f}" '
-            f'fill="{self.config.background_color}"/>',
-        ]
+        parts = []
+
+        # Card background
+        parts.append(
+            f'<rect x="0" y="0" width="{self._mm_to_px(CARD_WIDTH_MM):.1f}" height="{self._mm_to_px(CARD_HEIGHT_MM):.1f}" '
+            f'fill="{self.config.background_color}"/>'
+        )
 
         # Card border
-        svg_parts.append(
+        parts.append(
             f'<rect x="{margin_px:.1f}" y="{margin_px:.1f}" '
             f'width="{draw_width:.1f}" height="{draw_height:.1f}" '
             f'fill="none" stroke="{self.config.label_color}" stroke-width="{stroke_px:.2f}"/>'
@@ -92,7 +89,7 @@ class CardRenderer:
             grid_stroke_px = self._mm_to_px(GRID_STROKE_WIDTH_MM)
             for col in range(10, 80, 10):
                 x = margin_px + col * col_pitch_px
-                svg_parts.append(
+                parts.append(
                     f'<line x1="{x:.1f}" y1="{margin_px:.1f}" '
                     f'x2="{x:.1f}" y2="{margin_px + draw_height:.1f}" '
                     f'stroke="{self.config.grid_color}" stroke-width="{grid_stroke_px:.2f}" '
@@ -105,7 +102,7 @@ class CardRenderer:
             label_x = margin_px - self._mm_to_px(3.0)
             for row_idx, row_name in enumerate(ROW_NAMES):
                 y = margin_px + (row_idx + 0.5) * row_pitch_px
-                svg_parts.append(
+                parts.append(
                     f'<text x="{label_x:.1f}" y="{y + label_font_px / 3:.1f}" '
                     f'font-family="monospace" font-size="{label_font_px:.1f}" '
                     f'fill="{self.config.label_color}" text-anchor="end" '
@@ -118,7 +115,7 @@ class CardRenderer:
             label_y = margin_px - self._mm_to_px(2.0)
             for col in range(0, 80, 10):
                 x = margin_px + (col + 0.5) * col_pitch_px
-                svg_parts.append(
+                parts.append(
                     f'<text x="{x:.1f}" y="{label_y:.1f}" '
                     f'font-family="monospace" font-size="{label_font_px:.1f}" '
                     f'fill="{self.config.label_color}" text-anchor="middle" '
@@ -131,7 +128,7 @@ class CardRenderer:
                 if punched:
                     cx = margin_px + (col_idx + 0.5) * col_pitch_px
                     cy = margin_px + (row_idx + 0.5) * row_pitch_px
-                    svg_parts.append(
+                    parts.append(
                         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{hole_radius_px:.1f}" '
                         f'fill="{self.config.hole_color}"/>'
                     )
@@ -139,9 +136,9 @@ class CardRenderer:
         # Card number badge (top right)
         if self.config.show_card_number:
             badge_font_px = self._mm_to_px(FONT_SIZE_MM)
-            badge_x = width_px - margin_px - self._mm_to_px(8.0)
+            badge_x = self._mm_to_px(CARD_WIDTH_MM) - margin_px - self._mm_to_px(8.0)
             badge_y = margin_px + self._mm_to_px(4.0)
-            svg_parts.append(
+            parts.append(
                 f'<text x="{badge_x:.1f}" y="{badge_y:.1f}" '
                 f'font-family="monospace" font-size="{badge_font_px:.1f}" '
                 f'fill="{self.config.label_color}" font-weight="bold" '
@@ -152,16 +149,31 @@ class CardRenderer:
         if self.config.show_line_range:
             range_font_px = self._mm_to_px(FONT_SIZE_MM * 0.8)
             range_x = margin_px + self._mm_to_px(3.0)
-            range_y = height_px - margin_px + self._mm_to_px(3.5)
+            range_y = self._mm_to_px(CARD_HEIGHT_MM) - margin_px + self._mm_to_px(3.5)
             start, end = card.source_line_range
-            svg_parts.append(
+            parts.append(
                 f'<text x="{range_x:.1f}" y="{range_y:.1f}" '
                 f'font-family="monospace" font-size="{range_font_px:.1f}" '
                 f'fill="{self.config.label_color}" '
                 f'text-anchor="start">Lines {start}-{end}</text>'
             )
 
-        svg_parts.append("</svg>")
+        return parts
+
+    def render(self, card: PunchCard) -> str:
+        """Render a punch card as SVG string."""
+        width_px = self._mm_to_px(CARD_WIDTH_MM)
+        height_px = self._mm_to_px(CARD_HEIGHT_MM)
+
+        primitives = self._render_primitives(card)
+
+        svg_parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" '
+            f'width="{width_px:.1f}" height="{height_px:.1f}" '
+            f'viewBox="0 0 {width_px:.1f} {height_px:.1f}">',
+            *primitives,
+            "</svg>",
+        ]
         return "\n".join(svg_parts)
 
     def render_to_file(self, card: PunchCard, path: str) -> None:
